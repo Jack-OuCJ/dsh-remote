@@ -39,6 +39,21 @@ npm test
 
 `lib/cordis.patch.yml` 包含本机参数。不要分享本机构建目录。`npm run build`、`npm test` 和 `npm pack` 都会重建通用版本。请将实际部署目录与源码仓库分开，避免开发时重载插件。不要删除 Desktop 当前链接的安装目录。
 
+## 从 master 准备部署
+
+在干净的 `master` 分支上准备好本机配置后，运行：
+
+```sh
+git fetch origin master
+npm run stage:master
+```
+
+脚本检查 `HEAD`、`master` 与 `origin/master` 是否一致。它从该提交导出文件，在临时目录中安装依赖并运行测试，再用本机配置构建。产物位于 `~/Library/Application Support/DSH Remote/releases/<提交哈希>/`。`REVISION` 记录来源提交。已有同名目录时脚本会停止，不会覆盖正在使用的版本。
+
+在 Desktop 的插件管理中安装脚本输出的目录。切换同名插件时，先保留旧目录，再移除旧插件并安装目标版本。手机连接会短暂中断。
+
+沿用同一 Desktop 配置档和私网域名，在之前配对的浏览器中刷新并确认能看到历史会话。若新版本无法连接，重新安装旧目录。**不要把本机产物上传到 GitHub。**
+
 ## 配对与通知
 
 1. 在手机上连接同一 Tailscale 私网，打开 `https://<hostname>/`，申请配对。

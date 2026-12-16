@@ -1,6 +1,6 @@
 {
   "name": "@local/desktop-remote-settings",
-  "version": "1.2.0-dev.0",
+  "version": "1.2.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -45,10 +45,15 @@
     "typecheck": "tsc --noEmit",
     "test": "npm run build && node --test test/*.test.js",
     "build:local": "tsc && node build.mjs --local",
-    "prepack": "npm run build"
+    "prepack": "npm run build",
+    "stage:master": "node scripts/stage-master.mjs"
   },
   "devDependencies": {
     "@types/node": "24.19.5",
     "typescript": "6.0.3"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Jack-OuCJ/dsh-remote.git"
   }
 }
