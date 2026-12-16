@@ -1,5 +1,5 @@
 {
-  "name": "@local/desktop-remote-settings",
+  "name": "dsh-remote",
   "version": "1.2.0",
   "private": true,
   "type": "module",

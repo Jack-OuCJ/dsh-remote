@@ -12,7 +12,7 @@ const { logoutRealm, ...settings } = example
 
 test('generic build starts no tunnel and does not change the login directory', () => {
   const rows = JSON.parse(patch(manifest.name))
-  assert.deepEqual(rows, [{ insert: [{ id: 'desktop-remote-settings', name: manifest.name }] }])
+  assert.deepEqual(rows, [{ insert: [{ id: 'dsh-remote', name: manifest.name }] }])
   const warnings = []
   apply({ logger: {warn: message => warnings.push(message)} }, {})
   assert.equal(warnings.length, 1)
@@ -38,10 +38,12 @@ test('reject an unexpected executable, malformed address, extra secrets or missi
   }
 })
 
-test('Desktop adapter matches the verified 1.1.1 client byte for byte and rejects upstream drift', () => {
+test('Desktop adapter preserves the 1.1.1 client except for the module ID and rejects upstream drift', () => {
   const source = readFileSync('vendor/remote-connection.cjs', 'utf8')
   assert.throws(() => desktopClient(source+' ', manifest.name))
   const output = desktopClient(source, manifest.name)
   assert.equal(output, readFileSync('lib/client.js','utf8'))
-  assert.equal(createHash('sha256').update(output).digest('hex'), '6fa16503b309c501f874cd6f6614eaaa88d07ae4381603880e53a16d2c412f7f')
+  assert.ok(output.includes('load({id:`dsh-remote`'))
+  const original = output.replace('load({id:`dsh-remote`', 'load({id:`@local/desktop-remote-settings`')
+  assert.equal(createHash('sha256').update(original).digest('hex'), '6fa16503b309c501f874cd6f6614eaaa88d07ae4381603880e53a16d2c412f7f')
 })

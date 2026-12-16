@@ -1,6 +1,6 @@
 # DSH Remote
 
-在 Mac 的 DSH Desktop 中审批手机配对，通过 Tailscale Serve 访问同一份会话。插件沿用 `@local/desktop-remote-settings` 包名，适配 DSH `0.3.0-rc.2`。本仓库只用于开发，构建和测试不会安装插件，也不会切换运行中的版本。
+在 Mac 的 DSH Desktop 中审批手机配对，通过 Tailscale Serve 访问同一份会话。插件包名为 `dsh-remote`，适配 DSH `0.3.0-rc.2`。本仓库只用于开发，构建和测试不会安装插件，也不会切换运行中的版本。
 
 ## 开发与验证
 
@@ -50,7 +50,7 @@ npm run stage:master
 
 脚本检查 `HEAD`、`master` 与 `origin/master` 是否一致。它从该提交导出文件，在临时目录中安装依赖并运行测试，再用本机配置构建。产物位于 `~/Library/Application Support/DSH Remote/releases/<提交哈希>/`。`REVISION` 记录来源提交。已有同名目录时脚本会停止，不会覆盖正在使用的版本。
 
-在 Desktop 的插件管理中安装脚本输出的目录。切换同名插件时，先保留旧目录，再移除旧插件并安装目标版本。手机连接会短暂中断。
+在 Desktop 的插件管理中安装脚本输出的目录。从 `@local/desktop-remote-settings` 迁移或更新版本时，先保留旧目录，再移除旧插件并安装目标版本。手机连接会短暂中断。
 
 沿用同一 Desktop 配置档和私网域名，在之前配对的浏览器中刷新并确认能看到历史会话。若新版本无法连接，重新安装旧目录。**不要把本机产物上传到 GitHub。**
 

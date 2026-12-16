@@ -2,7 +2,7 @@ import { parseConfig } from '../lib/config.js'
 
 // JSON is a YAML subset. Do not interpolate user values into executable loader expressions.
 export function patch(name, local) {
-  const entry = { id: 'desktop-remote-settings', name }
+  const entry = { id: 'dsh-remote', name }
   const rows = []
   if (local !== undefined) {
     const { logoutRealm, ...settings } = local
