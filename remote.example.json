@@ -1,0 +1,6 @@
+{
+  "hostname": "desktop.example.ts.net",
+  "nodeID": "nExampleCNTRL",
+  "cli": "/Applications/Tailscale.app/Contents/MacOS/Tailscale",
+  "logoutRealm": "http:12345"
+}

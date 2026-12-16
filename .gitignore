@@ -1,0 +1,9 @@
+node_modules/
+lib/
+coverage/
+.DS_Store
+*.log
+*.tgz
+*.key
+.env*
+remote.local.json

@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "桌面端远程连接",
+    "description": "在桌面端审批手机配对，随 Desktop 自动连接 Tailscale 私网入口。可选 Bark 状态通知。"
+  }
+}

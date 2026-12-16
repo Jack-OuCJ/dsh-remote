@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Desktop remote connection",
+    "description": "Approve phone pairing and serve Desktop privately through Tailscale while it runs. Optional Bark status alerts."
+  }
+}

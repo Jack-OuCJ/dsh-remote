@@ -1,0 +1,54 @@
+{
+  "name": "@local/desktop-remote-settings",
+  "version": "1.2.0-dev.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "dsh": "0.3.0-rc.2"
+  },
+  "exports": {
+    ".": "./lib/index.js",
+    "./client": "./lib/client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "lib",
+    "icon.svg",
+    "locale/*.json",
+    "scripts/设置 Bark.command",
+    "vendor/LICENSE*",
+    "README.md"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./lib/cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-client-connection",
+        "@deepseek-ai/dsh-api-remotes",
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-settings-general",
+        "@deepseek-ai/dsh-api-remote-access",
+        "@deepseek-ai/dsh-client-resources",
+        "@deepseek-ai/dsh-client-remote-connection"
+      ]
+    }
+  },
+  "description": "Desktop pairing, private Tailscale Serve and optional Bark notifications for DSH",
+  "main": "./lib/index.js",
+  "scripts": {
+    "build": "tsc && node build.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "npm run build && node --test test/*.test.js",
+    "build:local": "tsc && node build.mjs --local",
+    "prepack": "npm run build"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.5",
+    "typescript": "6.0.3"
+  }
+}
