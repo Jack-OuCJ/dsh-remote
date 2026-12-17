@@ -1,0 +1,3 @@
+- insert:
+    - id: dsh-remote-sync
+      name: '@local/dsh-remote-sync'

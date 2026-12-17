@@ -1,0 +1,1 @@
+{"meta":{"title":"Remote session sync","description":"Check the current Tailscale web session on return or after quiet periods. Reconnect to catch up on stale or unresponsive streams without reloading the page. Checks pause in the background."}}
