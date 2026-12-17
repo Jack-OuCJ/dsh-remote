@@ -43,6 +43,7 @@
   "scripts": {
     "build": "tsc && node build.mjs",
     "typecheck": "tsc --noEmit",
+    "check:compat": "node scripts/check-compat.mjs",
     "test": "npm run build && node --test test/*.test.js",
     "build:local": "tsc && node build.mjs --local",
     "prepack": "npm run build",
