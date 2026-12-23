@@ -1,10 +1,13 @@
 window.__ModuleLoader__.load({
   id: '@local/dsh-remote-sync',
   factory() {
-    function install({ connection, sessions, remote }) {
+    function install(ctx) {
+      const { connection, sessions, remote } = ctx
       const lifetime = new AbortController()
       const options = { signal: lifetime.signal }
-      let timer, deadline, pending, previous, lastRepair = -Infinity
+      const stallMs = 30000
+      const backoff = ms => Math.min(ms * 2, 240000)
+      let timer, deadline, pending, previous, opening, lastRepair = -Infinity
 
       function current() {
         const row = Object.values(sessions.list.getSnapshot().byId).find(r => r.retainedBy.mainView > 0)
@@ -32,20 +35,87 @@ window.__ModuleLoader__.load({
         if (visible()) timer = setTimeout(() => check(force, retry), delay)
       }
 
-      function resume() {
+      function repairConnection() {
+        const now = performance.now()
+        if (now - lastRepair < 30000) return false
+        if (opening && opening.timeout > stallMs && now - opening.since < opening.timeout
+          && opening.generation === connection.generation.getSnapshot()) return false
+        lastRepair = now
+        connection.reconnect()
+        return true
+      }
+
+      let listTimer, listTimeout = stallMs
+      async function refreshList() {
+        const generation = connection.generation.getSnapshot()
+        if (!visible() || !generation) return
+        // DSH shares a single list request until settlement or generation change.
+        const valid = () => listTimer === watchdog && visible() && connection.generation.getSnapshot() === generation
+        const watchdog = setTimeout(() => {
+          if (!valid()) return
+          listTimeout = backoff(listTimeout)
+          if (!repairConnection()) listTimer = setTimeout(refreshList, 4000)
+        }, listTimeout)
+        listTimer = watchdog
+        // Once ready, phase stays ready even when a later pull fails without an offline event.
+        let delay = 4000
+        try {
+          await sessions.refresh()
+          if (valid() && sessions.list.getSnapshot().phase === 'ready') delay = 60000
+        } catch {
+          // Retry a rejected read without interrupting the conversation.
+        }
+        if (!valid()) return
+        clearTimeout(watchdog)
+        listTimeout = stallMs
+        listTimer = setTimeout(refreshList, delay)
+      }
+
+      function pause() {
+        clearTimeout(listTimer)
+        listTimer = undefined
         cancel()
+      }
+
+      function resume() {
+        pause()
+        if (visible()) listTimer = setTimeout(refreshList, 200)
         schedule(200, true)
+      }
+
+      function trackOpening(generation, binding, revision) {
+        if (!opening || opening.binding !== binding || opening.revision !== revision) {
+          opening = { binding, revision, generation, since: performance.now(), timeout: stallMs }
+        } else if (opening.generation !== generation) {
+          opening = { ...opening, generation, since: performance.now(), timeout: backoff(opening.timeout) }
+        }
+        return performance.now() - opening.since >= opening.timeout
       }
 
       function check(force, retry) {
         if (!visible()) return
         const generation = connection.generation.getSnapshot()
+        if (!generation) {
+          schedule(4000)
+          // A suspended page may miss online while DSH is still paused after offline.
+          if (navigator.onLine && connection.state.getSnapshot() === 'disconnected') repairConnection()
+          return
+        }
         const binding = current()
-        // The built-in loop already owns initial connection and disconnected retries.
-        if (!generation || !binding) return schedule(4000)
+        if (!binding) {
+          // Navigation waits for the first workspace frame before restoring the selection.
+          const workspace = ctx.get('workspaces')?.list.getSnapshot()
+          if (workspace?.phase !== 'pending' || workspace.state !== 'loading') opening = undefined
+          else if (trackOpening(generation) && repairConnection()) return
+          return schedule(4000)
+        }
         const events = binding.eventSource.getSnapshot()
         const view = binding.session.getSnapshot()
         const interval = view.running || view.openState === 'loading' ? 10000 : 25000
+        // Gateway keeps an open window visible until its replacement arrives.
+        // A large history frame can delay state replies on the same socket.
+        const stalled = trackOpening(generation, binding, events.revision)
+        if (view.openState === 'loading' && !stalled) return schedule(interval)
         const progressing = previous?.id === binding.sessionId && previous.revision !== events.revision
         previous = { id: binding.sessionId, revision: events.revision }
         if (!force && progressing) return schedule(interval)
@@ -57,13 +127,9 @@ window.__ModuleLoader__.load({
         const valid = () => visible() && pending === ac && connection.generation.getSnapshot() === generation && current() === binding
         function finish(repair) {
           if (pending !== ac) return
-          const reconnect = repair && valid() && performance.now() - lastRepair >= 30000
+          const reconnect = repair && valid()
           cancel()
-          if (reconnect) {
-            lastRepair = performance.now()
-            connection.reconnect()
-          }
-          if (!reconnect) schedule(interval)
+          if (!reconnect || !repairConnection()) schedule(interval)
         }
         function unavailable() {
           if (!valid() || binding.eventSource.getSnapshot() !== events) return finish(false)
@@ -78,12 +144,18 @@ window.__ModuleLoader__.load({
             if (!valid()) return finish(false)
             clearTimeout(deadline)
             const behind = () => {
-              if (binding.session.getSnapshot().openState !== 'open') return false
+              // The state stream can answer while the separate history stream is stuck.
+              if (binding.session.getSnapshot().openState === 'loading') {
+                return opening?.revision === binding.eventSource.getSnapshot().revision
+              }
               const latest = binding.eventSource.getSnapshot().entries.findLast(item => item.type === 'event')
               const cursor = latest?.event.seq ?? -1
               return cursor < state.cursor || (cursor === state.cursor && binding.session.getSnapshot().running !== state.running)
             }
-            if (!behind()) return finish(false)
+            if (!behind()) {
+              if (binding.session.getSnapshot().openState === 'open') opening.timeout = stallMs
+              return finish(false)
+            }
             // Give already queued events a chance to catch up before replacing the carrier.
             deadline = setTimeout(() => finish(valid() && behind()), 1200)
             ac.abort()
@@ -100,10 +172,10 @@ window.__ModuleLoader__.load({
 
       document.addEventListener('visibilitychange', resume, options)
       for (const name of ['pageshow', 'focus', 'online']) window.addEventListener(name, resume, options)
-      for (const name of ['pagehide', 'offline']) window.addEventListener(name, cancel, options)
+      for (const name of ['pagehide', 'offline']) window.addEventListener(name, pause, options)
       const unsubscribe = connection.generation.subscribe(resume)
       resume()
-      return () => { lifetime.abort(); unsubscribe(); cancel(); previous = undefined }
+      return () => { lifetime.abort(); unsubscribe(); pause(); previous = undefined }
     }
 
     return {
