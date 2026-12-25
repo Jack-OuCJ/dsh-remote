@@ -8,6 +8,8 @@ import { join } from 'node:path'
 // The pinned native bundle has no Desktop guard. Restore it for the positive
 // fixture; the CLI always takes LocaleRuntime from the requested host.
 const conflicting = readFileSync('vendor/remote-connection.cjs', 'utf8')
+  .replace('`remote.deviceHub`', '`remote:deviceHub`')
+  .replace('`remote.remoteConnection`', '`remote:remoteConnection`')
 const mount = 'await ctx.remote.$mount(TYPERT_REMOTE);'
 const compatible = conflicting.replace(mount, `${mount}if ('dshDesktop' in globalThis) return;`)
 const locale = `window.__ModuleLoader__.load({
@@ -72,6 +74,12 @@ test('rejects a Web settings entry with the wrong id', () => {
   const result = check(compatible.replace('id:`remote-connection`', 'id:`other`'))
   assert.equal(result.status, 1)
   assert.match(result.stderr, /Web.*settings.section\/remote-connection/)
+})
+
+test('detects stale device injection even if the Web pairing UI registers', () => {
+  const result = check(compatible.replace('`remote:deviceHub`', '`remote.deviceHub`'))
+  assert.equal(result.status, 1)
+  assert.match(result.stderr, /Web.*locale:remoteDevices/)
 })
 
 test('rejects a missing settings content slot instead of activating an orphaned provider', () => {

@@ -7,6 +7,9 @@ export function desktopClient(source, name) {
   const edits = [
     ['load({id:`@deepseek-ai/dsh-client-remote-connection`', 'load({id:`' + name + '`'],
     ['await ctx.remote.$mount(TYPERT_REMOTE);', "if(!('dshDesktop' in globalThis)||ctx.slots.spec('settings.remoteConnection.content'))return;"],
+    // Cordis associated-service keys changed in 0.4; property access stays dotted.
+    ['ctx.inject([`remote.deviceHub`]', 'ctx.inject([`remote:deviceHub`]'],
+    ['ctx.inject([`remote.remoteConnection`]', 'ctx.inject([`remote:remoteConnection`]'],
     ['//# sourceMappingURL=client.js.map', ''],
   ]
   for (const [from, to] of edits) {

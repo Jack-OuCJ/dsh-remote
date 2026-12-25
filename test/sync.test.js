@@ -53,9 +53,30 @@ function fixture(t, overrides = {}) {
     effect(fn) { dispose = fn() },
   })
   t.after(() => dispose?.())
-  return {state,events,window,document,navigator,dispose,change:()=>listener?.(),
+  return {plugin,state,events,window,document,navigator,dispose,change:()=>listener?.(),
     tick: async ms => {t.mock.timers.tick(ms); await flush()}}
 }
+
+test('injects remote:session and cancels observeState on suspension before a late frame arrives', async t => {
+  const {plugin,state,document,tick} = fixture(t)
+  assert.deepEqual([...plugin.inject], ['connection', 'sessions', 'remote', 'remote:session'])
+  const first = Promise.withResolvers()
+  state.host = first.promise
+  await tick(200)
+  assert.equal(state.signals[0].aborted, false)
+  document.hidden = true
+  document.dispatchEvent(new Event('visibilitychange'))
+  assert.equal(state.signals[0].aborted, true)
+  document.hidden = false
+  state.host = {cursor: 7, running: true}
+  document.dispatchEvent(new Event('visibilitychange'))
+  await tick(200)
+  first.resolve({cursor: 9, running: false})
+  await tick(0)
+  await tick(1200)
+  assert.equal(state.probes, 2)
+  assert.equal(state.repairs, 0)
+})
 
 test('a failed first list recovers titles without a selected session or an online event', async t => {
   const {state,tick} = fixture(t)

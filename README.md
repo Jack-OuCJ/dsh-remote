@@ -1,6 +1,6 @@
 # DSH Remote
 
-在 Mac 的 DSH Desktop 中审批手机配对，通过 Tailscale Serve 访问同一份会话。插件包名为 `dsh-remote`，适配 DSH `0.3.0-rc.2`。本仓库只用于开发，构建和测试不会安装插件，也不会切换运行中的版本。
+在 Mac 的 DSH Desktop 中审批手机配对，通过 Tailscale Serve 访问同一份会话。`dsh-remote` 和 `@local/dsh-remote-sync` 适配 DSH `0.4.0-alpha.1`。本仓库只用于开发，构建和测试不会安装插件，也不会切换运行中的版本。
 
 `sync/` 中的同步插件需单独安装，仅在浏览器通过私网 HTTPS 访问时生效。主包构建不包含它。
 

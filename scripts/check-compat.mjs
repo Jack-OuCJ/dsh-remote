@@ -37,6 +37,7 @@ async function check(bundles, platform, order) {
   const mounts = []
   const locale = new LocaleRuntime({ emit() {} })
   const pending = []
+  const deviceHub = []
   const specs = { 'settings.section': {}, 'shell.overlay': {} }
   const registrations = new Map()
   for (const owner of order) {
@@ -54,22 +55,25 @@ async function check(bundles, platform, order) {
         },
       },
       effect: start => start(),
+      on: name => record(name),
       get: () => ({ generation: { subscribe() {}, getSnapshot() {} } }),
       remote: {
         remoteConnection: {},
+        deviceHub: {},
         $mount(info) {
           mounts.push([owner, info.package])
           for (const activate of pending.splice(0)) activate()
         },
       },
       inject(names, activate) {
-        if (!names.includes('remote.remoteConnection')) return
+        if (names.includes('remote:deviceHub')) return deviceHub.push(() => activate(ctx))
+        if (!names.includes('remote:remoteConnection')) return
         if (mounts.length) activate(ctx)
         else pending.push(() => activate(ctx))
       },
       remoteAccess: {
         whenAccess(method, activate) {
-          if (method === 'remoteConnection/pairingRequests') Array.from(activate())
+          if (method === 'remoteConnection/pairingRequests' || method === 'deviceHub/list') Array.from(activate())
         },
       },
       resources: { register(provider) { record(provider.protocol) } },
@@ -85,8 +89,12 @@ async function check(bundles, platform, order) {
     await entry.apply(ctx)
   }
   assert.deepEqual(mounts, [['host', hostId]], 'Only the host should mount the Remote, exactly once')
+  // The optional device service may arrive after the settings extension slot.
+  for (const activate of deviceHub) activate()
   const expected = platform === 'Desktop' ? 'plugin' : 'host'
   for (const key of ['locale:remoteConnection', 'settings.section/remote-connection', 'settings.remoteConnection.content',
+    'locale:remoteDevices', 'settings.remoteConnection.extensions/devices', 'shell.overlay/remote-connection-device-logout',
+    'connection/reset', 'shell.overlay/remote-connection-copy',
     'device-pairing', 'shell.overlay/remote-connection-pairing-notice']) {
     assert.deepEqual(registrations.get(key), [expected], `Expected one ${key} from ${expected}`)
   }

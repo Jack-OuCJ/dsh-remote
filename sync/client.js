@@ -179,7 +179,7 @@ window.__ModuleLoader__.load({
     }
 
     return {
-      inject: ['connection', 'sessions', 'remote', 'remote.session'],
+      inject: ['connection', 'sessions', 'remote', 'remote:session'],
       apply(ctx) {
         if ('dshDesktop' in globalThis || ctx.connection.isLoopback || location.protocol !== 'https:' || !location.hostname.endsWith('.ts.net')) return
         ctx.effect(() => install(ctx), 'remote-sync: foreground session check')
