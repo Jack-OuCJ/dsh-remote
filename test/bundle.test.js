@@ -38,12 +38,14 @@ test('reject an unexpected executable, malformed address, extra secrets or missi
   }
 })
 
-test('Desktop adapter preserves the 1.1.1 client except for the module ID and rejects upstream drift', () => {
+test('Desktop adapter changes only the module ID and Cordis keys from 1.1.1 and rejects upstream drift', () => {
   const source = readFileSync('vendor/remote-connection.cjs', 'utf8')
   assert.throws(() => desktopClient(source+' ', manifest.name))
   const output = desktopClient(source, manifest.name)
   assert.equal(output, readFileSync('lib/client.js','utf8'))
   assert.ok(output.includes('load({id:`dsh-remote`'))
   const original = output.replace('load({id:`dsh-remote`', 'load({id:`@local/desktop-remote-settings`')
+    .replace('`remote:deviceHub`', '`remote.deviceHub`')
+    .replace('`remote:remoteConnection`', '`remote.remoteConnection`')
   assert.equal(createHash('sha256').update(original).digest('hex'), '6fa16503b309c501f874cd6f6614eaaa88d07ae4381603880e53a16d2c412f7f')
 })
