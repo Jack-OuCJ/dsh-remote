@@ -4,10 +4,15 @@ import { spawnSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { Script } from 'node:vm'
+import { check as checkClients } from '../scripts/check-compat.mjs'
+import { desktopClient } from '../scripts/client.mjs'
 
 // The pinned native bundle has no Desktop guard. Restore it for the positive
 // fixture; the CLI always takes LocaleRuntime from the requested host.
 const conflicting = readFileSync('vendor/remote-connection.cjs', 'utf8')
+  .replace('`remote.deviceHub`', '`remote:deviceHub`')
+  .replace('`remote.remoteConnection`', '`remote:remoteConnection`')
 const mount = 'await ctx.remote.$mount(TYPERT_REMOTE);'
 const compatible = conflicting.replace(mount, `${mount}if ('dshDesktop' in globalThis) return;`)
 const locale = `window.__ModuleLoader__.load({
@@ -74,6 +79,12 @@ test('rejects a Web settings entry with the wrong id', () => {
   assert.match(result.stderr, /Web.*settings.section\/remote-connection/)
 })
 
+test('detects stale device injection even if the Web pairing UI registers', () => {
+  const result = check(compatible.replace('`remote:deviceHub`', '`remote.deviceHub`'))
+  assert.equal(result.status, 1)
+  assert.match(result.stderr, /Web.*locale:remoteDevices/)
+})
+
 test('rejects a missing settings content slot instead of activating an orphaned provider', () => {
   const result = check(compatible.replace('children:{"settings.remoteConnection.content"', 'children:{"settings.other.content"'))
   assert.equal(result.status, 1)
@@ -99,4 +110,17 @@ test('rejects a Desktop early return that skips mounting the Remote', () => {
   const result = check(compatible.replace(mount, ''))
   assert.equal(result.status, 1)
   assert.match(result.stderr, /Desktop.*Remote/)
+})
+
+test('exercises owner pairing decisions rather than just checking registration', async () => {
+  const source = readFileSync('vendor/remote-connection.cjs', 'utf8')
+  const bundles = {
+    locale: {id: '@deepseek-ai/dsh-client-locale', script: new Script(locale)},
+    host: {id: '@deepseek-ai/dsh-client-remote-connection', script: new Script(compatible)},
+    plugin: {id: 'dsh-remote', script: new Script(desktopClient(source, 'dsh-remote'))},
+  }
+  await checkClients(bundles, 'Desktop', ['plugin', 'host'])
+  await checkClients(bundles, 'Web', ['host', 'plugin'])
+  bundles.host.script = new Script(compatible.replace('approval.decide(id,decision)', 'approval.decide(id,`allow`)'))
+  await assert.rejects(checkClients(bundles, 'Web', ['host', 'plugin']), /denied/)
 })

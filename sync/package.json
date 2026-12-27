@@ -1,10 +1,10 @@
 {
   "name": "@local/dsh-remote-sync",
-  "version": "1.0.0",
+  "version": "1.0.2",
   "private": true,
   "type": "module",
   "description": "Check and recover the visible Tailscale session after browser suspension",
-  "engines": { "dsh": "0.3.0-rc.2" },
+  "engines": { "dsh": "0.4.0-alpha.1 || 0.4.0-rc.1" },
   "exports": {
     ".": "./index.js",
     "./client": "./client.js",
@@ -17,7 +17,13 @@
     "client": {
       "platform": "web",
       "immediately": true,
-      "inject": ["@deepseek-ai/dsh-client-connection", "@deepseek-ai/dsh-api-session-controller"]
+      "external": ["@deepseek-ai/dsh-api-gateway/client"],
+      "inject": [
+        "@deepseek-ai/dsh-client-connection",
+        "@deepseek-ai/dsh-api-gateway",
+        "@deepseek-ai/dsh-api-remote-access",
+        "@deepseek-ai/dsh-api-session-controller"
+      ]
     }
   }
 }

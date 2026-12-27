@@ -1,6 +1,7 @@
 window.__ModuleLoader__.load({
   id: '@local/dsh-remote-sync',
-  factory() {
+  factory(require) {
+    const { isRemoteStreamCarrierFailure } = require('@deepseek-ai/dsh-api-gateway/client')
     function install(ctx) {
       const { connection, sessions, remote } = ctx
       const lifetime = new AbortController()
@@ -165,7 +166,8 @@ window.__ModuleLoader__.load({
         }
         void probe().catch(error => {
           if (ac.signal.aborted) return
-          if (error?.code === 'gateway/carrier-lost' || error?.name === 'NetworkError') unavailable()
+          // Host RemoteErrors can carry the same code as a local mux failure.
+          if (isRemoteStreamCarrierFailure(error) || error?.name === 'NetworkError') unavailable()
           else finish(false) // Permission or session errors cannot be repaired by recycling the socket.
         })
       }
@@ -179,10 +181,11 @@ window.__ModuleLoader__.load({
     }
 
     return {
-      inject: ['connection', 'sessions', 'remote', 'remote.session'],
+      inject: ['connection', 'sessions', 'remote', 'remote:session', 'remoteAccess'],
       apply(ctx) {
         if ('dshDesktop' in globalThis || ctx.connection.isLoopback || location.protocol !== 'https:' || !location.hostname.endsWith('.ts.net')) return
-        ctx.effect(() => install(ctx), 'remote-sync: foreground session check')
+        // The Host still authorizes observeState for the individual Session.
+        ctx.remoteAccess.whenAccess('session/list', () => install(ctx))
       },
     }
   },
