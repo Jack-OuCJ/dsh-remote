@@ -38,6 +38,17 @@ test('reject an unexpected executable, malformed address, extra secrets or missi
   }
 })
 
+test('the patch rejects private or unknown fields; direct Host settings keep ignoring extra keys', () => {
+  const registrations = []
+  const host = {on: name => registrations.push(name), effect: (_, label) => registrations.push(label)}
+  for (const extra of [{token: 'placeholder'}, {allowFunnel: true}]) {
+    assert.throws(() => patch(manifest.name, {...example, ...extra}), /Unexpected/)
+  }
+  apply(host, {...settings, logoutRealm})
+  assert.ok(registrations.includes('webserver/request'))
+  assert.ok(registrations.includes('desktop-remote: private HTTPS'))
+})
+
 test('Desktop adapter changes only the module ID and Cordis keys from 1.1.1 and rejects upstream drift', () => {
   const source = readFileSync('vendor/remote-connection.cjs', 'utf8')
   assert.throws(() => desktopClient(source+' ', manifest.name))
