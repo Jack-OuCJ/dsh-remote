@@ -1,8 +1,8 @@
 # DSH Remote
 
-在 Mac 的 DSH Desktop 中审批手机配对，通过 Tailscale Serve 访问同一份会话。`dsh-remote` 和 `@local/dsh-remote-sync` 适配 DSH `0.4.0-alpha.1`。本仓库只用于开发，构建和测试不会安装插件，也不会切换运行中的版本。
+在 Mac 的 DSH Desktop 中审批手机配对，通过 Tailscale Serve 访问同一份会话。`dsh-remote` 和 `@local/dsh-remote-sync` 支持两个 DSH 版本：`0.4.0-alpha.1` 和 `0.4.0-rc.1`。本仓库只用于开发，构建和测试不会安装插件，也不会切换运行中的版本。
 
-`sync/` 中的同步插件需单独安装，仅在浏览器通过私网 HTTPS 访问时生效。主包构建不包含它。
+`sync/` 中的同步插件需单独安装，主包构建不包含它。浏览器通过 `*.ts.net` 私网 HTTPS 访问时，插件会在页面回到前台后刷新会话列表。撤销 `session/list` 权限会停止同步检查，恢复权限后自动重启。
 
 ## 开发与验证
 
@@ -18,7 +18,7 @@ npm test
 
 ## 宿主兼容性检查
 
-更新 DSH 或插件客户端前，即使版本号没变，也要检查实际构建产物。`npm test` 只用离线样例检查注册冲突。
+更新 DSH 或插件客户端前，即使版本号没变，也要检查实际构建产物。`npm test` 使用离线样例，`check:compat` 加载指定宿主的客户端。两者都模拟配对审批和权限撤销，不连接真实设备。
 
 1. 在可信的 DSH 源码目录中构建目标版本的 `locale` 和 `remote-connection` 客户端。
 2. 在本仓库运行上述 `npm test`，生成插件客户端。

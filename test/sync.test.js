@@ -12,13 +12,29 @@ function fixture(t, overrides = {}) {
   const binding = {sessionId:'s', eventSource: {getSnapshot: () => events},
     session: {getSnapshot: () => ({running:state.running,openState:state.openState ?? 'open'})}}
   const window = new EventTarget(), document = new EventTarget(), navigator = {onLine:true}
-  let plugin, dispose, listener
-  window.__ModuleLoader__ = {load(entry) { assert.equal(entry.id,'@local/dsh-remote-sync'); plugin = entry.factory() }}
+  let plugin, dispose, listener, start, stop
+  const grant = () => { stop ??= start?.() }
+  const revoke = () => { stop?.(); stop = undefined }
+  window.__ModuleLoader__ = {load(entry) {
+    assert.equal(entry.id,'@local/dsh-remote-sync')
+    plugin = entry.factory(name => {
+      assert.equal(name, '@deepseek-ai/dsh-api-gateway/client')
+      return { isRemoteStreamCarrierFailure: error => error instanceof Error && !error.isDSHRemoteError
+        && error.code === 'gateway/carrier-lost' }
+    })
+  }}
   runInNewContext(readFileSync('sync/client.js','utf8'), {window, document, navigator, AbortController,
     performance: {now: () => Date.now()}, location: {protocol:'https:',hostname:'device.tail.ts.net'},
     setTimeout, clearTimeout, ...overrides})
   const generation = {getSnapshot: () => state.generation, subscribe(fn) { listener = fn; return () => {listener = null} }}
   plugin.apply({
+    remoteAccess: { whenAccess(action, activate) {
+      assert.equal(action, 'session/list')
+      start = activate
+      grant()
+      dispose = () => { revoke(); start = undefined }
+      return dispose
+    } },
     connection: {
       generation,
       state: {getSnapshot: () => state.connectionState},
@@ -47,19 +63,19 @@ function fixture(t, overrides = {}) {
     },
     remote:{session:{async *observeState({sessionId},signal) {
       assert.equal(sessionId,'s'); state.probes++; state.signals.push(signal)
-      if (state.error) throw Object.assign(Error('refused'), {code:state.error})
+      if (state.error) throw Object.assign(Error('refused'), {code:state.error}, state.failure)
       yield await state.host
     }}},
     effect(fn) { dispose = fn() },
   })
   t.after(() => dispose?.())
-  return {plugin,state,events,window,document,navigator,dispose,change:()=>listener?.(),
+  return {plugin,state,events,window,document,navigator,dispose,grant,revoke,change:()=>listener?.(),
     tick: async ms => {t.mock.timers.tick(ms); await flush()}}
 }
 
 test('injects remote:session and cancels observeState on suspension before a late frame arrives', async t => {
   const {plugin,state,document,tick} = fixture(t)
-  assert.deepEqual([...plugin.inject], ['connection', 'sessions', 'remote', 'remote:session'])
+  assert.deepEqual([...plugin.inject], ['connection', 'sessions', 'remote', 'remote:session', 'remoteAccess'])
   const first = Promise.withResolvers()
   state.host = first.promise
   await tick(200)
@@ -89,6 +105,32 @@ test('a failed first list recovers titles without a selected session or an onlin
   await tick(4000)
   assert.equal(state.title, 'Latest')
   assert.equal(state.probes, 0)
+  assert.equal(state.repairs, 0)
+})
+
+test('revoking session/list aborts probes and retires watchdogs until access returns', async t => {
+  const {state,tick,window,revoke,grant} = fixture(t)
+  const stale = Promise.withResolvers()
+  state.host = stale.promise
+  state.listWait = new Promise(() => {})
+  await tick(200)
+  revoke()
+  assert.equal(state.signals[0].aborted, true)
+  window.dispatchEvent(new Event('focus'))
+  await tick(60000)
+  assert.equal(state.repairs, 0)
+  assert.equal(state.refreshes, 1)
+  assert.equal(state.probes, 1)
+  state.generation = {id: 2}
+  state.listWait = undefined
+  state.host = {cursor: 7, running: true}
+  grant()
+  await tick(200)
+  stale.resolve({cursor: 12, running: false})
+  await tick(0)
+  await tick(1200)
+  assert.equal(state.title, 'Latest')
+  assert.equal(state.probes, 2)
   assert.equal(state.repairs, 0)
 })
 
@@ -316,6 +358,26 @@ test('one slow probe does not interrupt a healthy session; repeated carrier erro
   const healthy = state.host; state.host = new Promise(()=>{}); await tick(200); await tick(5000)
   state.host=healthy; await tick(500); assert.equal(state.repairs,0)
   state.error='gateway/carrier-lost'; await tick(10000); await tick(500); assert.equal(state.repairs,1)
+})
+
+test('an RC.1 RemoteError is terminal even when its code matches a local carrier loss', async t => {
+  const {state,tick} = fixture(t)
+  state.error = 'gateway/carrier-lost'
+  state.failure = {name: 'RemoteError', isDSHRemoteError: true, details: {}}
+  await tick(200)
+  await tick(500)
+  assert.equal(state.probes, 1)
+  assert.equal(state.repairs, 0)
+  state.error = 'remote-access/denied'
+  await tick(10000)
+  await tick(500)
+  assert.equal(state.probes, 2)
+  assert.equal(state.repairs, 0)
+  state.failure = {name: 'NetworkError'}
+  state.error = 'offline'
+  await tick(10000)
+  await tick(500)
+  assert.equal(state.repairs, 1)
 })
 
 test('new generation, offline, session switch and disposal fence stale probes', async t => {
